@@ -2,12 +2,10 @@
 import { ILLUSIONS, CATEGORIES, byId } from './illusions/index.js';
 import { Renderer } from './engine/gl.js';
 import { ViewController } from './engine/view.js';
-import { setupTabs } from './engine/tabs.js';
 import { MP4Muxer, findAvcConfig } from './engine/mp4.js';
 
-export const VERSION = '1.5.0';
+export const VERSION = '2.0.0';
 const KEY = 'phantasma';
-const TAB_QUERY = '(max-width: 760px), (max-height: 500px) and (orientation: landscape)';
 const $ = id => document.getElementById(id);
 
 // ---------- persistence ----------
@@ -142,7 +140,10 @@ function refreshApplicable() {
     r.name.textContent = label(r.c, S.params);
   }
   // only once the colour rows for this illusion exist, so the tab doesn't flicker away
-  if (colorRows.length === S.ill.colors.length) $('sec-colors').hidden = !colorRows.some(r => !r.row.hidden);
+  if (colorRows.length === S.ill.colors.length) {
+    $('sec-colors').hidden = !colorRows.some(r => !r.row.hidden);
+    if (window.__kit) window.__kit.setSectionHidden('sec-colors', $('sec-colors').hidden);   // snicker-kit rail / tab
+  }
 }
 
 function buildParams() {
@@ -383,6 +384,21 @@ function frame(now) {
 
 // ---------- export: PNG ----------
 const note = $('exportNote');
+// the view rendered at w × h (shrunk to the GPU limit if needed), copied to a 2D canvas
+function stillCanvas(w, h) {
+  const ow = canvas.width, oh = canvas.height;
+  const gl = renderer.gl;
+  const maxDim = Math.min(...gl.getParameter(gl.MAX_VIEWPORT_DIMS), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+  const k = Math.min(1, maxDim / Math.max(w, h));
+  w = Math.floor(w * k); h = Math.floor(h * k);
+  canvas.width = w; canvas.height = h;
+  draw(S.ill.heavy ? 3 : Math.max(2, S.quality));
+  const out = document.createElement('canvas'); out.width = gl.drawingBufferWidth; out.height = gl.drawingBufferHeight;
+  out.getContext('2d').drawImage(canvas, 0, 0);
+  canvas.width = ow; canvas.height = oh;
+  draw();
+  return out;
+}
 $('pngBtn').addEventListener('click', () => {
   const v = $('pngSize').value;
   const ow = canvas.width, oh = canvas.height;
@@ -639,7 +655,7 @@ function resetEverything() {
   try { history.replaceState(null, '', location.pathname + location.search); } catch { /* sandboxed */ }
   // first illusion with defaults (also resets reveal, stare, view, params, colours)
   select(ILLUSIONS[0].id);
-  tabs.select('sec-illusion');
+  if (window.__kit) window.__kit.openSection('sec-illusion');
   $('secs').scrollTop = 0;
   $('hint').hidden = false;
   clearTimeout(hintTimer);
@@ -648,12 +664,6 @@ function resetEverything() {
 
 // ---------- boot ----------
 $('ver').textContent = 'v' + VERSION;
-const tabs = setupTabs({
-  strip: $('tabstrip'),
-  sections: [...document.querySelectorAll('#secs .sec')],
-  storageKey: KEY + '.tab',
-  query: TAB_QUERY,
-});
 const fromHash = parseHash();
 if (fromHash) select(fromHash.id, fromHash);
 else select(store.id && byId(store.id) ? store.id : ILLUSIONS[0].id);
@@ -662,7 +672,7 @@ syncViewInputs();
 requestAnimationFrame(frame);
 
 // test / debugging hook
-window.__phantasma = { VERSION, ILLUSIONS, S, select, draw, renderer, vc, resetEverything, get store() { return store; } };
+window.__phantasma = { VERSION, ILLUSIONS, S, select, draw, renderer, vc, resetEverything, stillCanvas, size: () => [canvas.width, canvas.height], get store() { return store; } };
 
 // ---------- shared image shelf (snicker02.github.io/shared/bridge.js) ----------
 // The canvas has no preserved drawing buffer, so draw and read it back in the same task.
