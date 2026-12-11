@@ -42,7 +42,7 @@ function start() {
   const sections = secs.map((s) => ({ id: s.id, title: s.querySelector(':scope > h2').textContent.trim(), icon: ICONS[s.id] || 'dot', el: s }));
   sections[sections.length - 1].title = 'Video & link';
   const kit = window.SnickerKit.create({
-    app: 'Phantasma', version: '2.0.0',
+    app: 'Phantasma', version: '2.0.1',
     viewer: $('view'),
     sections,
     presets: false,
