@@ -4,7 +4,7 @@ import { Renderer } from './engine/gl.js';
 import { ViewController } from './engine/view.js';
 import { MP4Muxer, findAvcConfig } from './engine/mp4.js';
 
-export const VERSION = '2.0.0';
+export const VERSION = '2.0.1';
 const KEY = 'phantasma';
 const $ = id => document.getElementById(id);
 
@@ -31,6 +31,13 @@ const S = {
 const canvas = $('cv');
 let renderer;
 try { renderer = new Renderer(canvas); } catch (e) { showErr(e.message); throw e; }
+// GPU context loss (phones reclaim it when the tab is backgrounded): pause drawing, rebuild on restore.
+let glLost = false, photoCanvas = null;
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); glLost = true; });
+canvas.addEventListener('webglcontextrestored', () => {
+  try { renderer = new Renderer(canvas); if (photoCanvas) renderer.setImage(photoCanvas); glLost = false; dirty = true; }
+  catch (e) { showErr('Could not restore WebGL: ' + e.message); }
+});
 
 let dirty = true;
 const vc = new ViewController(canvas, () => { syncViewInputs(); dirty = true; hideHintSoon(); });
@@ -276,7 +283,7 @@ async function loadPhoto(f) {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    renderer.setImage(c);
+    renderer.setImage(c); photoCanvas = c;
     stopStare(); dirty = true;
   } catch { showErr('Could not read that image.'); }
 }
@@ -377,7 +384,7 @@ function frame(now) {
   last = now;
   if (S.ill.animated && S.playing) { S.time += dt * S.speed; dirty = true; }
   tickStare(now);
-  if (S.exporting) { requestAnimationFrame(frame); return; }
+  if (S.exporting || glLost) { requestAnimationFrame(frame); return; }
   if (dirty || S.recording) { draw(); dirty = false; }
   requestAnimationFrame(frame);
 }
@@ -650,7 +657,7 @@ function resetEverything() {
   vidSize.value = '1920x1080'; vidFps.value = '60'; recLen.value = 6;
   syncVideoUI();
   note.textContent = '';
-  renderer.clearImage();
+  renderer.clearImage(); photoCanvas = null;
   if (document.fullscreenElement) document.exitFullscreen?.();
   try { history.replaceState(null, '', location.pathname + location.search); } catch { /* sandboxed */ }
   // first illusion with defaults (also resets reveal, stare, view, params, colours)

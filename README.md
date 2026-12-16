@@ -80,6 +80,7 @@ node tools/video-test.mjs         # MP4 + WebM export, verified with ffprobe / f
 
 ## Changelog
 
+- **2.0.1** — Survives GPU context loss: the renderer and any loaded photo come back when the browser restores the context (common on phones after switching apps).
 - **2.0.0**: Desktop runs on snicker-kit, the shared snicker02 control system loaded from snicker02.github.io: a section rail on the left, each panel section is a floating palette beside the view (compact scrub fields, starred settings, search), and a standard top bar (Theme, Open, Export, Undo/Redo, Random, Reset, app buttons, Shelf, Fullscreen, Help). Export saves any width × height or a size preset as PNG, JPG or WebP. Phones use the kit's docked view with tabs, which replaces the app's own phone tabs. The illusion picker with ‹ › , Reveal and Play sit in the top bar; Colours hides when an illusion has none. Export (top bar) renders the illusion at any size; video export stays in the Video & link section.
 - **1.5.0**: **⇄ Shelf** in the top bar. You can send the view to other snicker02 apps, and load a shelf image as the photo.
 - **1.4.0** — New **3D** category with six illusions:
